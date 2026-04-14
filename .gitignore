@@ -1,0 +1,74 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+.env.*
+*.env
+
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build and packaging artifacts
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Test, coverage, and tooling
+.pytest_cache/
+.nox/
+.tox/
+.mypy_cache/
+.pytype/
+.pyre/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+nosetests.xml
+*.cover
+*.py,cover
+.hypothesis/
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*.orig
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# Data artifacts
+data/raw/
+data/intermediate/
+data/curated/
+
+# Logs and temp files
+logs/
+*.log
+*.tmp
+*.temp
+
+# OS files
+.DS_Store
+Thumbs.db

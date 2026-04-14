@@ -1,28 +1,33 @@
 **Setup**
-- Python 3.10+; run `make install-dev` (wraps `pip install -e .[dev]`) before hacking so editable imports resolve under the `src` layout.
-- Copy `env.example` to `.env` and fill credentials; config loads from `.env`, process env (prefix `IA_CHALLENGE_` with `__` for nesting), then `config/mysql.yaml`.
-- Override the YAML config path with `IA_CHALLENGE_CONFIG_FILE` when you need an alternate stack; keep secrets out of git.
+- Python 3.10+; run `make install-dev` (editable install) before touching code or tests.
+- Copy `env.example` → `.env` and populate secrets; settings load `.env` → env vars (`IA_CHALLENGE_` with `__` nesting) → YAML.
+- Switch stacks with `IA_CHALLENGE_CONFIG_FILE=/path/to/alt.yaml`; never commit real credentials.
 
-**Commands**
-- `make lint` → `python -m ruff check src tests`; `make format` auto-formats via `python -m ruff format src tests` (line length 100).
-- `make test` runs `pytest -ra --strict-markers`; suites rely on the bundled SQLite fixtures—no MySQL needed.
-- Type-check manually with `python -m mypy src` (not exposed via Makefile but enforced in CI-equivalent workflows).
-- `make pipeline` / `make dashboard` currently fail because `scripts/run_pipeline.py` and `scripts/generate_dashboard.py` are absent; restore those scripts before wiring these targets.
+**Key Commands**
+- `make lint` / `make format` wrap Ruff (100 char line limit); CI assumes both.
+- `make test` runs pytest with strict markers and bundled SQLite fixtures (no MySQL required).
+- Type-check manually via `python -m mypy src`; expected to pass before merge.
+- `make pipeline` and `make dashboard` call `scripts/run_pipeline.py` / `scripts/generate_dashboard.py`; pass overrides with `CONFIG=`, `ENVIRONMENT=`, `LOG_LEVEL=`, `PIPELINE_FLAGS=`, `DASHBOARD_FLAGS=`.
 
-**Architecture**
-- Package code lives in `src/ia_challenge`. Major modules: `settings.py` (central config), `db/connection.py` (SQLAlchemy engine helpers), `db/schema_checks.py` (schema validation), and `ingestion/` (table-specific wrappers around `TableIngestor`).
-- Ingestion steps validate schemas via `ColumnSpec` before reading; update the schema tuple alongside any warehouse DDL change or ingestion will abort.
-- Raw artifacts land in `data/raw` (configurable via `StorageSettings`); intermediate/curated dirs follow the same convention.
+**Architecture Notes**
+- Core package: `src/ia_challenge`. Anchors: `settings.py` (config), `db/connection.py` (SQLAlchemy + caching), `db/schema_checks.py`, `ingestion/` modules (`TableIngestor` wrappers), `pipelines/commercial_pipeline.py`, `reporting/dashboard_builder.py`.
+- Pipeline expects parquet inputs in `settings.storage.raw_dir`; writes cleansed data to `intermediate_dir` and curated outputs to `curated_dir`.
+- Dashboard reads `commercial_sales.parquet` and emits `dashboards/comercial.html` unless overridden.
 
-**Config**
-- `get_settings()` is `@lru_cache`d; if you change env variables mid-run, call `ia_challenge.settings.get_settings.cache_clear()` (and `db.connection.refresh_engine()` if you already created an engine) before reloading modules.
-- `config/mysql.yaml` ships with a public host placeholder; for local work set `IA_CHALLENGE_MYSQL__DRIVER=sqlite+pysqlite` and point `IA_CHALLENGE_MYSQL__DATABASE` at a temp path to avoid external connections.
-- Logging pulls from `config/logging.yaml`; missing file falls back to `basicConfig`.
+**Configuration Quirks**
+- `get_settings()` is cached; after tweaking env vars call `ia_challenge.settings.get_settings.cache_clear()` and `ia_challenge.db.connection.refresh_engine()`.
+- For local-only runs without MySQL, set `IA_CHALLENGE_MYSQL__DRIVER=sqlite+pysqlite` and point `IA_CHALLENGE_MYSQL__DATABASE` at a writable path.
+- Logging uses `config/logging.yaml`; CLI `--log-level` overrides root level for a single run.
 
-**Testing**
-- Prefer the `sqlite_engine` fixture from `tests/conftest.py` when you need a database in new tests; it yields an isolated on-disk SQLite DB and is already used across the suite.
-- Tests write parquet files under a temp `StorageSettings`; if you hardcode paths, mirror the `tmp_path` pattern from `tests/test_ingestion.py` to keep runs hermetic.
+**Testing & Fixtures**
+- Use `sqlite_engine` fixture from `tests/conftest.py` for DB-dependent tests; it provisions an isolated on-disk SQLite database.
+- Tests that touch storage build temporary directories via `tmp_path`; mimic that pattern to keep runs hermetic.
+- Regenerate dashboard or pipeline outputs in tests by injecting a bespoke `Settings(StorageSettings(...))` rather than touching real `data/`.
 
-**Gotchas**
-- There is no README or automation describing the pipeline; trust the code under `src/` and the config files—prose elsewhere may be stale or absent.
-- The repo tracks empty placeholder folders (`analytics/`, `pipelines/`, `reporting/`, `scripts/`); keep them if you rely on them for module wiring but expect to add real implementations when extending the pipeline.
+**Operational Tips**
+- `scripts/run_pipeline.py --skip-ingest` assumes raw parquet already exists; combine with `--tables` to target specific ingestions.
+- Dispose of SQLAlchemy engines (`engine.dispose()`) if you open new ones inside scripts or tests to avoid connection leakage.
+- Keep committed sample parquet files under `data/` untouched unless tests depend on new fixtures.
+
+**Docs Worth Reading**
+- Fresh guidance lives in `README.md`, `docs/pipeline.md`, `docs/dashboard.md`, `docs/configuration.md`, and `config/ai/`—sync changes there when behaviour shifts.

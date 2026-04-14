@@ -2,6 +2,15 @@
 
 PYTHON ?= python
 PIP ?= pip
+CONFIG ?=
+ENVIRONMENT ?=
+LOG_LEVEL ?=
+PIPELINE_FLAGS ?=
+DASHBOARD_FLAGS ?=
+
+CONFIG_FLAG := $(if $(CONFIG),--config $(CONFIG),)
+ENVIRONMENT_FLAG := $(if $(ENVIRONMENT),--environment $(ENVIRONMENT),)
+LOG_LEVEL_FLAG := $(if $(LOG_LEVEL),--log-level $(LOG_LEVEL),)
 
 help:
 	@echo "Available targets:"
@@ -35,10 +44,10 @@ coverage:
 	$(PYTHON) -m coverage report
 
 pipeline:
-	$(PYTHON) scripts/run_pipeline.py
+	$(PYTHON) scripts/run_pipeline.py $(CONFIG_FLAG) $(ENVIRONMENT_FLAG) $(LOG_LEVEL_FLAG) $(PIPELINE_FLAGS)
 
 dashboard:
-	$(PYTHON) scripts/generate_dashboard.py
+	$(PYTHON) scripts/generate_dashboard.py $(CONFIG_FLAG) $(ENVIRONMENT_FLAG) $(LOG_LEVEL_FLAG) $(DASHBOARD_FLAGS)
 
 clean:
 	$(PYTHON) -c "import shutil, pathlib; [shutil.rmtree(path, ignore_errors=True) for path in ['.pytest_cache', '.ruff_cache', '.mypy_cache', 'build', 'dist', 'htmlcov']]"
